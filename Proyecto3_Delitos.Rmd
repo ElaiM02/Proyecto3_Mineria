@@ -1,0 +1,84 @@
+---
+title: "Proyecto 3: Predicción del tipo de delito con machine learning"
+subtitle: "Caso de consultoría para Grupo Innova S.A."
+author: "Edgar Eliam Araya Alvarado y José Pablo Soto Quesada"
+date: "Diciembre de 2026"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+---
+
+```{r configuracion, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 5)
+```
+
+# Introducción
+
+Grupo Innova S.A. necesita pasar de decisiones basadas en la intuición a decisiones basadas en datos. En este proyecto se usa el conjunto de datos procesado en el workshop 4: los delitos registrados por el Organismo de Investigación Judicial (OIJ) de Costa Rica durante 2025, con licencia CC-BY. Cada fila es un delito, con su lugar, su hora, el día y el perfil de la víctima.
+
+La pregunta de negocio es la siguiente: con el lugar, la hora y el tipo de víctima, ¿qué tipo de delito es más probable? Un modelo que responda esa pregunta permite asignar mejor los recursos de seguridad y prevención.
+
+```{r librerias}
+library(dplyr)        # manejo de tablas
+library(ggplot2)      # gráficos
+library(corrplot)     # mapa de correlación
+library(caret)        # partición, validación cruzada y métricas
+library(nnet)         # regresión logística multinomial
+library(rpart)        # árbol de decisión CART
+library(rpart.plot)   # dibujo del árbol
+library(randomForest) # bosque aleatorio
+library(pROC)         # curvas ROC y AUC
+```
+
+# Fase I: análisis exploratorio y preprocesamiento
+
+## Estructura del conjunto de datos
+
+```{r carga}
+datos <- read.csv("data/data_process.csv")
+dim(datos)
+str(datos)
+```
+
+```{r cardinalidad}
+# Cantidad de valores distintos de cada columna
+cardinalidad <- sapply(datos, function(x) length(unique(x)))
+data.frame(columna = names(cardinalidad), valores_distintos = cardinalidad, row.names = NULL)
+```
+
+El conjunto tiene 40 947 filas y 23 columnas, todas numéricas porque en el workshop 4 se codificaron las variables de texto. Hay tres tipos de columnas:
+
+- Variables continuas o con muchos niveles, ya estandarizadas: hora, mes, día de la semana, delitos del día, delitos del cantón y las frecuencias de cantón, nacionalidad y subtipo de víctima.
+- Variables binarias (0 o 1): sexo de la víctima y las columnas one-hot del tipo de víctima y de la provincia.
+- La variable `delito`, con 6 valores.
+
+## Variable objetivo
+
+```{r objetivo}
+nombres_delito <- c("ASALTO", "HOMICIDIO", "HURTO", "ROBO", "ROBO_VEHICULO", "TACHA_VEHICULO")
+datos$delito <- factor(datos$delito, levels = 0:5, labels = nombres_delito)
+
+distribucion <- datos %>% count(delito) %>% mutate(porcentaje = round(100 * n / sum(n), 1))
+distribucion
+
+ggplot(distribucion, aes(x = reorder(delito, n), y = n)) +
+  geom_col(fill = "#2E6F8E") +
+  geom_text(aes(label = paste0(porcentaje, " %")), hjust = -0.1) +
+  coord_flip() + expand_limits(y = 15500) +
+  labs(title = "Cantidad de delitos por tipo", x = NULL, y = "Delitos")
+```
+
+La variable objetivo es `delito`. Es una variable categórica con 6 clases sin orden entre ellas, por lo que el problema es de clasificación multiclase y no de regresión. Las clases están desbalanceadas: hurto tiene el 33,0 % de los casos y homicidio solo el 2,1 %. Por eso, además de la exactitud, se revisan el F1 y la sensibilidad de cada clase, y la partición se hace estratificada.
+
+## Valores nulos
+
+```{r nulos}
+sum(is.na(datos))
+colSums(is.na(datos))[colSums(is.na(datos)) > 0]
+```
+
+No quedan valores nulos. En el workshop 4 se encontraron nulos disfrazados ("Desconocido") en edad (6,97 %), nacionalidad (6,63 %) y sexo (5,99 %). Esos nulos dependían del tipo de víctima, así que se imputaron con la moda de cada tipo de víctima en lugar de eliminar las filas. La columna vacía que traía el archivo original del OIJ se eliminó.

@@ -82,3 +82,79 @@ colSums(is.na(datos))[colSums(is.na(datos)) > 0]
 ```
 
 No quedan valores nulos. En el workshop 4 se encontraron nulos disfrazados ("Desconocido") en edad (6,97 %), nacionalidad (6,63 %) y sexo (5,99 %). Esos nulos dependían del tipo de víctima, así que se imputaron con la moda de cada tipo de víctima en lugar de eliminar las filas. La columna vacía que traía el archivo original del OIJ se eliminó.
+
+
+## Valores atípicos
+
+```{r atipicos}
+continuas <- c("hora_inicio", "mes", "dia_semana", "delitos_dia", "delitos_canton",
+               "frec_canton", "frec_nacionalidad", "frec_subtipo_victima")
+
+atipicos_iqr <- function(x) {
+  q <- quantile(x, c(0.25, 0.75))
+  iqr <- q[2] - q[1]
+  sum(x < q[1] - 1.5 * iqr | x > q[2] + 1.5 * iqr)
+}
+data.frame(variable = continuas,
+           atipicos = sapply(datos[continuas], atipicos_iqr),
+           porcentaje = round(100 * sapply(datos[continuas], atipicos_iqr) / nrow(datos), 2),
+           row.names = NULL)
+
+boxplot(datos[continuas], las = 2, col = "#9CC3D5", cex.axis = 0.8,
+        main = "Diagramas de caja de las variables continuas (estandarizadas)")
+```
+
+Con la regla del rango intercuartílico (IQR) quedan valores fuera de los bigotes en las frecuencias de cantón y de nacionalidad. Estos valores no son errores: por ejemplo, San José concentra muchos más delitos que los demás cantones, y la mayoría de las víctimas son costarricenses. Eliminarlos quitaría justamente los casos más comunes, por lo que se conservan. En el workshop 4 ya se trataron los atípicos que sí distorsionaban los datos: se recortaron los días con cantidades extremas de delitos y se aplicó logaritmo a los delitos por cantón. Además, los modelos de árboles no se ven afectados por los atípicos, ya que dividen los datos por rangos.
+
+## Correlación entre predictores
+
+```{r correlacion, fig.height = 8}
+predictores <- datos %>% select(-delito)
+correlacion <- cor(predictores)
+corrplot(correlacion, method = "color", type = "upper", tl.cex = 0.7, tl.col = "black",
+         title = "Correlación de Pearson entre predictores", mar = c(0, 0, 2, 0))
+
+# Pares con correlación fuerte (|r| >= 0,5)
+pares <- as.data.frame(as.table(correlacion))
+pares <- pares[as.integer(pares$Var1) < as.integer(pares$Var2) & abs(pares$Freq) >= 0.5, ]
+pares[order(-abs(pares$Freq)), ]
+```
+
+Hay tres pares con correlación fuerte:
+
+- `delitos_canton` y `frec_canton` (r = 0,89) miden lo mismo: cuántos delitos tiene el cantón. Se elimina `delitos_canton` y se conserva `frec_canton`.
+- `frec_canton` y `prov_SAN.JOSE` (r = 0,62): los cantones con más delitos están en San José. Se conservan las dos, porque una mide el cantón y la otra la provincia.
+- `victima_PERSONA` y `victima_VEHICULO` (r = -0,51) son columnas del mismo one-hot, por lo que una excluye a la otra.
+
+Las columnas one-hot de víctima y de provincia siempre suman 1 en cada fila. Eso produce colinealidad perfecta en la regresión logística, por lo que se elimina una columna de cada grupo como categoría de referencia: `victima_EDIFICACION` y `prov_ALAJUELA`.
+
+## Codificación y escalado
+
+```{r seleccion}
+datos_modelo <- datos %>% select(-delitos_canton, -victima_EDIFICACION, -prov_ALAJUELA)
+dim(datos_modelo)
+```
+
+La codificación se hizo en el workshop 4 según el tipo de cada variable:
+
+- Ordinal para el grupo de edad (menor, mayor y adulto mayor).
+- Binaria para el sexo.
+- One-hot para el tipo de víctima y la provincia, que tienen pocas categorías.
+- Frecuencia para el cantón, la nacionalidad y el subtipo de víctima, que tienen muchas categorías (78, 41 y 66).
+
+Las variables continuas ya están estandarizadas (media 0 y desviación 1). El escalado le sirve a la regresión logística, que se ve afectada por la escala de las variables; a los árboles no les afecta. En el workshop 4 la media y la desviación se calcularon con todos los datos antes de partirlos. Ese cálculo no usa la variable `delito`, por lo que no revela la respuesta al modelo, y solo cambia la escala de cada columna. Aun así, en un proyecto real el escalador se ajusta solo con los datos de entrenamiento.
+
+## Partición en entrenamiento y prueba
+
+```{r particion}
+set.seed(2026)
+indices <- createDataPartition(datos_modelo$delito, p = 0.75, list = FALSE)
+entrenamiento <- datos_modelo[indices, ]
+prueba <- datos_modelo[-indices, ]
+
+c(entrenamiento = nrow(entrenamiento), prueba = nrow(prueba))
+round(100 * rbind(entrenamiento = prop.table(table(entrenamiento$delito)),
+                  prueba = prop.table(table(prueba$delito))), 1)
+```
+
+Se usa el 75 % de los datos para entrenar y el 25 % para probar. `set.seed(2026)` hace que la partición sea la misma cada vez que se ejecuta el código. `createDataPartition` reparte cada tipo de delito en la misma proporción en las dos partes, lo que se comprueba en la tabla: homicidio tiene el 2,1 % en entrenamiento y en prueba.

@@ -213,3 +213,79 @@ modelo_bosque <- train(delito ~ ., data = entrenamiento, method = "rf",
 modelo_bosque
 plot(modelo_bosque, main = "Kappa del Random Forest según mtry")
 ```
+
+# Fase III: evaluación comparativa en el conjunto de prueba
+
+```{r predicciones}
+modelos <- list("Regresión logística" = modelo_logistico,
+                "Árbol de decisión" = modelo_arbol,
+                "Random Forest" = modelo_bosque)
+
+# El Random Forest resuelve los empates de votos al azar; la semilla los fija
+set.seed(2026)
+clases <- lapply(modelos, predict, newdata = prueba)
+probabilidades <- lapply(modelos, predict, newdata = prueba, type = "prob")
+matrices <- lapply(clases, confusionMatrix, reference = prueba$delito)
+```
+
+## Matrices de confusión
+
+```{r matrices}
+for (nombre in names(matrices)) {
+  cat("\n", nombre, "\n")
+  print(matrices[[nombre]]$table)
+}
+```
+
+Las filas son la predicción del modelo y las columnas el delito real. La diagonal son los aciertos.
+
+## Tabla comparativa
+
+```{r tabla}
+auc_multiclase <- function(prob) {
+  as.numeric(multiclass.roc(prueba$delito, prob[, nombres_delito])$auc)
+}
+comparacion <- data.frame(
+  Modelo = names(modelos),
+  Exactitud = sapply(matrices, function(m) m$overall["Accuracy"]),
+  Kappa = sapply(matrices, function(m) m$overall["Kappa"]),
+  F1_promedio = sapply(matrices, function(m) mean(m$byClass[, "F1"], na.rm = TRUE)),
+  Sensibilidad_promedio = sapply(matrices, function(m) mean(m$byClass[, "Sensitivity"])),
+  AUC = sapply(probabilidades, auc_multiclase),
+  row.names = NULL
+)
+comparacion[, -1] <- round(comparacion[, -1], 3)
+knitr::kable(comparacion, caption = "Desempeño de los tres modelos en el conjunto de prueba")
+```
+
+## Resultados por tipo de delito
+
+```{r por-clase}
+f1_por_clase <- sapply(matrices, function(m) m$byClass[, "F1"])
+rownames(f1_por_clase) <- nombres_delito
+knitr::kable(round(f1_por_clase, 3), caption = "F1 de cada tipo de delito en el conjunto de prueba")
+```
+
+## Curvas ROC
+
+```{r roc, fig.height = 6}
+mejor <- "Random Forest"
+colores <- c("#2E6F8E", "#C8553D", "#13846B", "#F2A541", "#7B4F71", "#5B7379")
+for (i in seq_along(nombres_delito)) {
+  clase <- nombres_delito[i]
+  curva <- roc(prueba$delito == clase, probabilidades[[mejor]][, clase], quiet = TRUE)
+  plot(curva, col = colores[i], add = i > 1, lwd = 2, legacy.axes = TRUE,
+       main = "Curvas ROC del Random Forest, una por tipo de delito")
+}
+legend("bottomright", legend = nombres_delito, col = colores, lwd = 2, cex = 0.8)
+```
+
+Cada curva compara un tipo de delito contra todos los demás. Mientras más se acerca la curva a la esquina superior izquierda, mejor separa el modelo ese delito del resto. El AUC multiclase de la tabla es el promedio de estas comparaciones.
+
+## Selección del modelo
+
+```{r texto-seleccion, echo = FALSE}
+ganador <- comparacion[which.max(comparacion$Kappa), ]
+```
+
+Se selecciona el modelo `r ganador$Modelo`, que obtuvo la mayor exactitud (`r ganador$Exactitud`), el mayor Kappa (`r ganador$Kappa`) y el mayor AUC (`r ganador$AUC`) en el conjunto de prueba.

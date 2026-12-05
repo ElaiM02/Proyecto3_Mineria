@@ -289,3 +289,72 @@ ganador <- comparacion[which.max(comparacion$Kappa), ]
 ```
 
 Se selecciona el modelo `r ganador$Modelo`, que obtuvo la mayor exactitud (`r ganador$Exactitud`), el mayor Kappa (`r ganador$Kappa`) y el mayor AUC (`r ganador$AUC`) en el conjunto de prueba.
+
+# Fase IV: interpretación para la junta directiva
+
+## Variables de mayor impacto
+
+```{r importancia}
+importancia <- varImp(modelo_bosque)$importance
+importancia <- data.frame(variable = rownames(importancia), importancia = importancia$Overall)
+importancia <- importancia[order(-importancia$importancia), ][1:10, ]
+
+ggplot(importancia, aes(x = reorder(variable, importancia), y = importancia)) +
+  geom_col(fill = "#13846B") + coord_flip() +
+  labs(title = "Las 10 variables más importantes del Random Forest",
+       x = NULL, y = "Importancia relativa (0 a 100)")
+```
+
+Las variables que más pesan en el Random Forest describen a la víctima y el contexto del hecho:
+
+- `frec_subtipo_victima` y `victima_VEHICULO`: el tipo de víctima (peatón, automóvil, motocicleta, vivienda, comercio) es la señal más fuerte. Un vehículo como víctima apunta casi siempre a robo de vehículo o tacha.
+- `delitos_dia`: la cantidad de delitos registrados ese día indica el nivel de actividad delictiva general.
+- `frec_canton`, `mes`, `hora_inicio` y `dia_semana`: el lugar y el momento del hecho ayudan a separar los delitos contra personas (asalto, hurto) de los delitos contra la propiedad.
+- Las provincias, la edad y el sexo de la víctima aportan poco una vez que se conoce el cantón y el tipo de víctima.
+
+## Traducción de las métricas al negocio
+
+```{r sensibilidad-negocio}
+matriz_rf <- matrices[[mejor]]$table
+acierto_por_delito <- round(100 * diag(matriz_rf) / colSums(matriz_rf), 1)
+data.frame(delito = names(acierto_por_delito), casos_en_prueba = as.vector(colSums(matriz_rf)),
+           porcentaje_detectado = as.vector(acierto_por_delito))
+linea_base <- round(100 * max(prop.table(table(prueba$delito))), 1)
+```
+
+La línea base de comparación es un modelo que siempre responde "hurto", el delito más común: acertaría el `r linea_base` % de las veces. El Random Forest acierta el `r round(100 * ganador$Exactitud, 1)` % de los casos del conjunto de prueba, más del doble de esa línea base. En términos de negocio, de cada 10 denuncias nuevas el modelo clasifica correctamente unas 7 sin conocer el tipo de delito.
+
+El Kappa de `r ganador$Kappa` confirma que ese acierto no se debe al azar ni a la clase mayoritaria, y el AUC de `r ganador$AUC` indica que el modelo ordena bien la probabilidad de cada delito. Esa probabilidad se puede usar como un puntaje de riesgo para cada tipo de delito.
+
+El acierto cambia según el delito:
+
+- Robo, robo de vehículo y tacha de vehículo se detectan en cerca de 3 de cada 4 casos. Son los resultados más útiles para planificar.
+- Los errores más comunes ocurren entre delitos parecidos: hurto con robo, y robo de vehículo con tacha. Para efectos de prevención estos errores son de bajo costo, porque las medidas de seguridad de cada par son similares.
+- El homicidio se detecta en pocos casos (F1 de `r round(f1_por_clase["HOMICIDIO", mejor], 2)`). Es el delito con menos registros (2 % de los datos) y el modelo lo confunde con asalto y hurto. Por eso el modelo no debe usarse para anticipar homicidios.
+
+Con esto se responde la pregunta de negocio: con los datos del OIJ es posible estimar qué tipo de delito es más probable según la víctima, el lugar y el momento, con un nivel de acierto suficiente para orientar la asignación de recursos de seguridad, excepto en el caso del homicidio.
+
+## Recomendaciones
+
+1. Se recomienda que la empresa use las probabilidades del modelo para planificar turnos y rutas de vigilancia por cantón, mes, día de la semana y franja horaria. Las variables de lugar y tiempo están entre las de mayor importancia, por lo que permiten distinguir cuándo y dónde predominan los asaltos, los hurtos o los robos.
+2. Se recomienda que el servicio para vehículos (vigilancia de parqueos, alarmas, rastreo) se ofrezca con prioridad en los cantones y horarios donde el modelo estima mayor probabilidad de robo de vehículo y de tacha. Son los delitos que el modelo detecta mejor y el tipo de víctima "vehículo" es una de sus variables más fuertes.
+3. Se recomienda no usar el modelo para decisiones sobre homicidios hasta mejorar esa clase. Para lograrlo se sugiere agregar variables como el arma utilizada o la zona urbana o rural, y probar técnicas para clases desbalanceadas, como pesos por clase o sobremuestreo.
+4. Se recomienda volver a entrenar el modelo cada trimestre con los datos nuevos que publica el OIJ y revisar en cada ocasión la exactitud y el Kappa en un conjunto de prueba, para detectar si los patrones delictivos cambian.
+
+## Conclusiones
+
+Se concluye que el Random Forest es el mejor de los tres modelos evaluados. Supera a la regresión logística y al árbol de decisión en exactitud, Kappa, F1 promedio y AUC en el conjunto de prueba.
+
+Se concluye que el tipo de víctima es el factor que más determina el tipo de delito, seguido del volumen diario de delitos, el cantón y el momento del hecho. Los datos personales de la víctima (edad, sexo, nacionalidad) aportan poco a la predicción.
+
+Se concluye que el modelo es útil para orientar recursos de prevención en robos, hurtos, asaltos y delitos contra vehículos, pero no para homicidios, por la poca cantidad de casos de ese delito en los datos.
+
+Se concluye que el árbol de decisión, aunque menos exacto, sirve para explicar a la junta directiva las reglas principales con las que se separan los delitos, mientras que el Random Forest se usa para las predicciones.
+
+# Referencias
+
+- Organismo de Investigación Judicial. (2025). *Estadísticas policiales 2025* [Conjunto de datos]. Poder Judicial de Costa Rica. https://pjenlinea3.poder-judicial.go.cr/estadisticasoij/
+- Kuhn, M. (2008). Building predictive models in R using the caret package. *Journal of Statistical Software, 28*(5), 1-26. https://doi.org/10.18637/jss.v028.i05
+- Breiman, L. (2001). Random forests. *Machine Learning, 45*, 5-32. https://doi.org/10.1023/A:1010933404324
+- Robin, X., Turck, N., Hainard, A., Tiberti, N., Lisacek, F., Sanchez, J.-C. y Müller, M. (2011). pROC: an open-source package for R and S+ to analyze and compare ROC curves. *BMC Bioinformatics, 12*, 77. https://doi.org/10.1186/1471-2105-12-77
+

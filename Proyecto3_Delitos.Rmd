@@ -158,3 +158,58 @@ round(100 * rbind(entrenamiento = prop.table(table(entrenamiento$delito)),
 ```
 
 Se usa el 75 % de los datos para entrenar y el 25 % para probar. `set.seed(2026)` hace que la partición sea la misma cada vez que se ejecuta el código. `createDataPartition` reparte cada tipo de delito en la misma proporción en las dos partes, lo que se comprueba en la tabla: homicidio tiene el 2,1 % en entrenamiento y en prueba.
+
+# Fase II: modelado
+
+Se entrenan tres modelos de clasificación. Los hiperparámetros se eligen con validación cruzada de 5 particiones sobre los datos de entrenamiento: el entrenamiento se divide en 5 partes, el modelo se entrena con 4 y se mide con la quinta, y esto se repite 5 veces. Los datos de prueba no se usan hasta la fase III. Como las clases están desbalanceadas, los hiperparámetros se eligen con el índice Kappa, que descuenta los aciertos que se lograrían por azar.
+
+```{r control}
+control <- trainControl(method = "cv", number = 5, classProbs = TRUE,
+                        summaryFunction = multiClassSummary)
+```
+
+## Modelo 1: regresión logística multinomial
+
+Es el modelo base. Calcula, para cada tipo de delito, una probabilidad a partir de una combinación lineal de las variables. Su hiperparámetro `decay` castiga los coeficientes grandes para evitar el sobreajuste.
+
+```{r logistica, cache = TRUE}
+set.seed(2026)
+modelo_logistico <- train(delito ~ ., data = entrenamiento, method = "multinom",
+                          trControl = control, metric = "Kappa", trace = FALSE,
+                          tuneGrid = expand.grid(decay = c(0, 0.01, 0.1, 1)))
+modelo_logistico
+```
+
+## Modelo 2: árbol de decisión (CART)
+
+Divide los datos con preguntas sencillas, como "¿la víctima es un vehículo?". Es fácil de explicar a la junta directiva. Su hiperparámetro `cp` controla el tamaño del árbol: un `cp` más bajo permite más divisiones.
+
+```{r arbol, cache = TRUE}
+set.seed(2026)
+modelo_arbol <- train(delito ~ ., data = entrenamiento, method = "rpart",
+                      trControl = control, metric = "Kappa",
+                      tuneGrid = expand.grid(cp = c(0.0005, 0.001, 0.002, 0.005, 0.01)))
+modelo_arbol
+plot(modelo_arbol, main = "Kappa del árbol según cp")
+```
+
+```{r dibujo-arbol, fig.height = 7}
+# Árbol podado a 4 niveles solo para mostrarlo; el modelo evaluado es el completo
+arbol_visual <- rpart(delito ~ ., data = entrenamiento, method = "class",
+                      control = rpart.control(cp = 0.01, maxdepth = 4))
+rpart.plot(arbol_visual, type = 2, extra = 0, under = TRUE, cex = 0.7,
+           main = "Primeras divisiones del árbol de decisión")
+```
+
+## Modelo 3: Random Forest
+
+Construye muchos árboles, cada uno con una muestra distinta de filas y de variables, y decide por votación. Suele ser más exacto que un solo árbol y menos propenso al sobreajuste. Su hiperparámetro `mtry` es la cantidad de variables que se prueban en cada división.
+
+```{r bosque, cache = TRUE}
+set.seed(2026)
+modelo_bosque <- train(delito ~ ., data = entrenamiento, method = "rf",
+                       trControl = control, metric = "Kappa", ntree = 150,
+                       tuneGrid = expand.grid(mtry = c(3, 5, 8)))
+modelo_bosque
+plot(modelo_bosque, main = "Kappa del Random Forest según mtry")
+```

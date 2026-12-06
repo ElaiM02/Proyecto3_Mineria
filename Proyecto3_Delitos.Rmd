@@ -249,7 +249,7 @@ comparacion <- data.frame(
   Modelo = names(modelos),
   Exactitud = sapply(matrices, function(m) m$overall["Accuracy"]),
   Kappa = sapply(matrices, function(m) m$overall["Kappa"]),
-  F1_promedio = sapply(matrices, function(m) mean(m$byClass[, "F1"], na.rm = TRUE)),
+  F1_promedio = sapply(matrices, function(m) mean(replace(m$byClass[, "F1"], is.na(m$byClass[, "F1"]), 0))),
   Sensibilidad_promedio = sapply(matrices, function(m) mean(m$byClass[, "Sensitivity"])),
   AUC = sapply(probabilidades, auc_multiclase),
   row.names = NULL
@@ -262,6 +262,7 @@ knitr::kable(comparacion, caption = "Desempeño de los tres modelos en el conjun
 
 ```{r por-clase}
 f1_por_clase <- sapply(matrices, function(m) m$byClass[, "F1"])
+f1_por_clase[is.na(f1_por_clase)] <- 0  # sin aciertos de una clase, su F1 es 0
 rownames(f1_por_clase) <- nombres_delito
 knitr::kable(round(f1_por_clase, 3), caption = "F1 de cada tipo de delito en el conjunto de prueba")
 ```

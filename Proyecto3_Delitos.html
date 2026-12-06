@@ -1796,21 +1796,21 @@ modelo_logistico</code></pre>
 ## Summary of sample sizes: 24568, 24572, 24571, 24570, 24571 
 ## Resampling results across tuning parameters:
 ## 
-##   decay  logLoss    AUC        prAUC      Accuracy   Kappa      Mean_F1  
-##   0.00   0.9428163  0.8801343  0.5222332  0.5831401  0.4686274  0.5447873
-##   0.01   0.9427968  0.8801375  0.5222825  0.5832378  0.4687356  0.5448456
-##   0.10   0.9429093  0.8800614  0.5223250  0.5833355  0.4688384  0.5449349
-##   1.00   0.9438439  0.8797120  0.5222809  0.5833680  0.4686981  0.5449290
+##   decay  logLoss    AUC        prAUC      Accuracy   Kappa      Mean_F1
+##   0.00   0.9428163  0.8801343  0.5213853  0.5831401  0.4686274  NaN    
+##   0.01   0.9427968  0.8801375  0.5214346  0.5832378  0.4687356  NaN    
+##   0.10   0.9429093  0.8800614  0.5214771  0.5833355  0.4688384  NaN    
+##   1.00   0.9438439  0.8797120  0.5213898  0.5833680  0.4686981  NaN    
 ##   Mean_Sensitivity  Mean_Specificity  Mean_Pos_Pred_Value  Mean_Neg_Pred_Value
-##   0.5098545         0.9111991         0.5346546            0.9116608          
-##   0.5099192         0.9112177         0.5347139            0.9116789          
-##   0.5099701         0.9112335         0.5348412            0.9116940          
-##   0.5097048         0.9111986         0.5350689            0.9116567          
+##   0.5098545         0.9111991         0.4729647            0.9116608          
+##   0.5099192         0.9112177         0.4733520            0.9116789          
+##   0.5099701         0.9112335         0.4735220            0.9116940          
+##   0.5097048         0.9111986         0.4738427            0.9116567          
 ##   Mean_Precision  Mean_Recall  Mean_Detection_Rate  Mean_Balanced_Accuracy
-##   0.5346546       0.5098545    0.09719002           0.7105268             
-##   0.5347139       0.5099192    0.09720631           0.7105684             
-##   0.5348412       0.5099701    0.09722258           0.7106018             
-##   0.5350689       0.5097048    0.09722800           0.7104517             
+##   0.4729647       0.5098545    0.09719002           0.7105268             
+##   0.4733520       0.5099192    0.09720631           0.7105684             
+##   0.4735220       0.5099701    0.09722258           0.7106018             
+##   0.4738427       0.5097048    0.09722800           0.7104517             
 ## 
 ## Kappa was used to select the optimal model using the largest value.
 ## The final value used for the model was decay = 0.1.</code></pre>
@@ -1839,23 +1839,23 @@ modelo_arbol</code></pre>
 ## Resampling results across tuning parameters:
 ## 
 ##   cp     logLoss    AUC        prAUC      Accuracy   Kappa      Mean_F1  
-##   5e-04  0.9074621  0.8867053  0.5759223  0.6567902  0.5620521  0.6101528
-##   1e-03  0.9021351  0.8793029  0.5734529  0.6458829  0.5500552  0.6637833
-##   2e-03  0.9047141  0.8773844  0.5967073  0.6362775  0.5390443  0.6529622
-##   5e-03  0.9303550  0.8698537  0.5971828  0.6164155  0.5130097  0.6307290
-##   1e-02  0.9663046  0.8546741  0.5806856  0.5966204  0.4930852  0.6036661
+##   5e-04  0.9057962  0.8867053  0.4247047  0.6567902  0.5620521  0.5665081
+##   1e-03  0.9014001  0.8793029  0.3786582  0.6458829  0.5500552        NaN
+##   2e-03  0.9042731  0.8773844  0.3053298  0.6362775  0.5390443        NaN
+##   5e-03  0.9301101  0.8698537  0.3178215  0.6164155  0.5130097        NaN
+##   1e-02  0.9662066  0.8546741  0.2685880  0.5966204  0.4930852        NaN
 ##   Mean_Sensitivity  Mean_Specificity  Mean_Pos_Pred_Value  Mean_Neg_Pred_Value
-##   0.5866158         0.9264837         0.6341390            0.9266242          
-##   0.5797450         0.9246893         0.6502239            0.9252070          
-##   0.5745025         0.9229875         0.6375327            0.9234606          
-##   0.5530704         0.9184922         0.6289175            0.9199165          
-##   0.5432440         0.9156164         0.6051943            0.9178615          
+##   0.5866158         0.9264837         0.6177152            0.9266242          
+##   0.5797450         0.9246893               NaN            0.9252070          
+##   0.5745025         0.9229875               NaN            0.9234606          
+##   0.5530704         0.9184922               NaN            0.9199165          
+##   0.5432440         0.9156164               NaN            0.9178615          
 ##   Mean_Precision  Mean_Recall  Mean_Detection_Rate  Mean_Balanced_Accuracy
-##   0.6341390       0.5866158    0.10946504           0.7565498             
-##   0.6502239       0.5797450    0.10764715           0.7522171             
-##   0.6375327       0.5745025    0.10604625           0.7487450             
-##   0.6289175       0.5530704    0.10273592           0.7357813             
-##   0.6051943       0.5432440    0.09943673           0.7294302             
+##   0.6177152       0.5866158    0.10946504           0.7565498             
+##         NaN       0.5797450    0.10764715           0.7522171             
+##         NaN       0.5745025    0.10604625           0.7487450             
+##         NaN       0.5530704    0.10273592           0.7357813             
+##         NaN       0.5432440    0.09943673           0.7294302             
 ## 
 ## Kappa was used to select the optimal model using the largest value.
 ## The final value used for the model was cp = 5e-04.</code></pre>
@@ -1893,15 +1893,15 @@ modelo_bosque</code></pre>
 ## Resampling results across tuning parameters:
 ## 
 ##   mtry  logLoss    AUC        prAUC      Accuracy   Kappa      Mean_F1  
-##   3     0.9884196  0.9090509  0.6492928  0.6635298  0.5700170  0.6330186
-##   5     0.8976842  0.9228061  0.6836438  0.6930944  0.6067823  0.6207341
-##   8     0.9320819  0.9254132  0.6932169  0.6950154  0.6083979  0.6405645
+##   3     0.9803351  0.9090509  0.6467587  0.6635298  0.5700170  0.5657954
+##   5     0.8909226  0.9228061  0.6792692  0.6930944  0.6067823  0.6207341
+##   8     0.9232624  0.9254132  0.6859950  0.6950154  0.6083979  0.6405645
 ##   Mean_Sensitivity  Mean_Specificity  Mean_Pos_Pred_Value  Mean_Neg_Pred_Value
-##   0.5884160         0.9278820         0.6668601            0.9279879          
+##   0.5884160         0.9278820         0.6755736            0.9279879          
 ##   0.6254332         0.9339262         0.6807056            0.9337776          
 ##   0.6381141         0.9340044         0.6675149            0.9338296          
 ##   Mean_Precision  Mean_Recall  Mean_Detection_Rate  Mean_Balanced_Accuracy
-##   0.6668601       0.5884160    0.1105883            0.7581490             
+##   0.6755736       0.5884160    0.1105883            0.7581490             
 ##   0.6807056       0.6254332    0.1155157            0.7796797             
 ##   0.6675149       0.6381141    0.1158359            0.7860593             
 ## 
@@ -1973,7 +1973,7 @@ comparacion &lt;- data.frame(
   Modelo = names(modelos),
   Exactitud = sapply(matrices, function(m) m$overall[&quot;Accuracy&quot;]),
   Kappa = sapply(matrices, function(m) m$overall[&quot;Kappa&quot;]),
-  F1_promedio = sapply(matrices, function(m) mean(m$byClass[, &quot;F1&quot;], na.rm = TRUE)),
+  F1_promedio = sapply(matrices, function(m) mean(replace(m$byClass[, &quot;F1&quot;], is.na(m$byClass[, &quot;F1&quot;]), 0))),
   Sensibilidad_promedio = sapply(matrices, function(m) mean(m$byClass[, &quot;Sensitivity&quot;])),
   AUC = sapply(probabilidades, auc_multiclase),
   row.names = NULL
@@ -2033,6 +2033,7 @@ prueba</caption>
 <h2><span class="header-section-number">4.3</span> Resultados por tipo
 de delito</h2>
 <pre class="r"><code>f1_por_clase &lt;- sapply(matrices, function(m) m$byClass[, &quot;F1&quot;])
+f1_por_clase[is.na(f1_por_clase)] &lt;- 0  # sin aciertos de una clase, su F1 es 0
 rownames(f1_por_clase) &lt;- nombres_delito
 knitr::kable(round(f1_por_clase, 3), caption = &quot;F1 de cada tipo de delito en el conjunto de prueba&quot;)</code></pre>
 <table>
